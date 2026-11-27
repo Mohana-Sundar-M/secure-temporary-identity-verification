@@ -29,6 +29,7 @@ import {
   ShieldAlert,
   X,
   ExternalLink,
+  QrCode,
 } from 'lucide-react';
 import { Pass, VisitorAccount, QrPresentationToken, GateAccessRequest } from '../types';
 import { api } from '../services/api';
@@ -51,18 +52,21 @@ export const VisitorMobileWebView: React.FC<VisitorMobileWebViewProps> = ({
     account: VisitorAccount;
   } | null>(null);
 
-  // Login inputs with fixed +91 prefix
+  // Login inputs with fixed +91 prefix - default empty for new input
   const [phoneDigits, setPhoneDigits] = useState(() => {
     if (initialPhone) {
       const digits = initialPhone.replace(/^\+91\s*/, '').replace(/\D/g, '');
       if (digits.length >= 10) return digits.slice(-10);
       if (digits) return digits;
     }
-    return '9876543210';
+    return '';
   });
-  const [password, setPassword] = useState(initialPassword || 'visitor123');
+  const [password, setPassword] = useState(initialPassword || '');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+
+  // Mobile Passes Tabs: Active vs Past
+  const [activeTab, setActiveTab] = useState<'active' | 'past'>('active');
 
   // First-time Security Setup Wizard
   const [showSecuritySetup, setShowSecuritySetup] = useState(false);
@@ -120,18 +124,20 @@ export const VisitorMobileWebView: React.FC<VisitorMobileWebViewProps> = ({
   }, [initialPhone, initialPassword]);
 
   // Load visitor passes
-  const loadVisitorPasses = async (phoneNum: string) => {
-    setLoadingPasses(true);
+  const loadVisitorPasses = async (phoneNum: string, silent = false) => {
+    if (!silent) setLoadingPasses(true);
     try {
       const list = await api.getVisitorPasses(phoneNum);
       setPasses(list);
-      if (list.length > 0) {
-        setSelectedPass(list[0]);
-      }
+      setSelectedPass((prev) => {
+        if (!prev) return list[0] || null;
+        const fresh = list.find((p) => p.id === prev.id);
+        return fresh || list[0] || null;
+      });
     } catch (err) {
       console.error('Failed to load passes:', err);
     } finally {
-      setLoadingPasses(false);
+      if (!silent) setLoadingPasses(false);
     }
   };
 
@@ -141,7 +147,7 @@ export const VisitorMobileWebView: React.FC<VisitorMobileWebViewProps> = ({
     }
   }, [visitorSession, showSecuritySetup]);
 
-  // Real-Time Background Listener & Polling for Gate Challenges
+  // Real-Time Background Listener & Polling for Gate Challenges & Real-time Pass Status
   useEffect(() => {
     if (!visitorSession || showSecuritySetup) return;
 
@@ -163,7 +169,7 @@ export const VisitorMobileWebView: React.FC<VisitorMobileWebViewProps> = ({
       }
     });
 
-    // 2. Fallback Polling Loop
+    // 2. Fallback Polling Loop for gate challenges AND real-time pass updates (revocation sync)
     const checkPendingGateChallenge = async () => {
       try {
         const req = await api.getVisitorPendingRequest(phone);
@@ -179,12 +185,14 @@ export const VisitorMobileWebView: React.FC<VisitorMobileWebViewProps> = ({
             setPendingGateRequest(null);
           }
         }
+        // Sync passes in real-time
+        await loadVisitorPasses(phone, true);
       } catch {
         // silent polling catch
       }
     };
 
-    pollingTimerRef.current = setInterval(checkPendingGateChallenge, 1200);
+    pollingTimerRef.current = setInterval(checkPendingGateChallenge, 1500);
 
     return () => {
       if (unsubscribe) unsubscribe();
@@ -277,9 +285,10 @@ export const VisitorMobileWebView: React.FC<VisitorMobileWebViewProps> = ({
   // Helper: check if pass is active
   const isPassActive = (p: Pass | null) => {
     if (!p) return false;
-    const st = (p.status || '').toUpperCase();
-    if (st === 'ACTIVE') return true;
     if (p.isRevoked) return false;
+    const st = (p.status || '').toUpperCase();
+    if (st === 'REVOKED' || st === 'EXPIRED') return false;
+    if (st === 'ACTIVE') return true;
     const now = Date.now();
     const from = new Date(p.validFrom).getTime();
     const until = new Date(p.validUntil).getTime();
@@ -687,126 +696,214 @@ export const VisitorMobileWebView: React.FC<VisitorMobileWebViewProps> = ({
                 </button>
               </div>
 
-              {/* Main Body */}
-              <div className="p-4 flex-1 flex flex-col items-center justify-center space-y-4">
+              {/* Main Body with Active & Past Tabs */}
+              <div className="p-4 flex-1 flex flex-col space-y-3">
+                {/* Segmented Control Tabs */}
+                <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('active')}
+                    className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      activeTab === 'active'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>Active Passes ({passes.filter((p) => isPassActive(p)).length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('past')}
+                    className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      activeTab === 'past'
+                        ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Past Passes ({passes.filter((p) => !isPassActive(p)).length})</span>
+                  </button>
+                </div>
+
                 {loadingPasses ? (
                   <div className="text-center py-12 text-slate-500 text-xs">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-slate-700" />
                     <span>Loading digital passes...</span>
                   </div>
-                ) : passes.length === 0 ? (
-                  <div className="text-center py-12 px-4 space-y-2">
-                    <Ban className="w-10 h-10 text-slate-400 mx-auto" />
-                    <h3 className="text-sm font-bold text-slate-700">No Passes Assigned</h3>
-                    <p className="text-xs text-slate-500">
-                      There are currently no access passes issued to this mobile number.
-                    </p>
-                  </div>
-                ) : selectedPass ? (
-                  <div className="w-full space-y-3">
-                    {/* Multi-Pass Bar */}
-                    {passes.length > 1 && (
-                      <div className="flex gap-1.5 overflow-x-auto pb-1">
-                        {passes.map((p) => (
-                          <button
-                            key={p.id}
-                            onClick={() => setSelectedPass(p)}
-                            className={`px-3 py-1 text-xs rounded-lg font-mono font-bold transition-colors cursor-pointer ${
-                              selectedPass.id === p.id
-                                ? 'bg-slate-900 text-white'
-                                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                            }`}
-                          >
-                            {p.id}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Pass Card - Clean White */}
-                    <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
-                      <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                        <div>
-                          <span className="text-[10px] uppercase tracking-wider text-slate-500 block font-semibold">
-                            Digital Access Pass
-                          </span>
-                          <span className="font-mono text-base font-extrabold text-slate-900">
-                            {selectedPass.id}
-                          </span>
-                        </div>
-                        <StatusBadge status={selectedPass.status} />
-                      </div>
-
-                      {/* QR Canvas / Active State */}
-                      {passActive ? (
-                        <div className="flex flex-col items-center py-2 space-y-2">
-                          <div className="p-2.5 bg-white rounded-xl border border-slate-200 shadow-xs">
-                            <canvas ref={qrCanvasRef} className="rounded-lg" />
-                          </div>
-
-                          {/* Countdown */}
-                          <div className="flex items-center gap-2 text-xs text-slate-600">
-                            <Clock className="w-3.5 h-3.5 text-slate-500" />
-                            <span>Code refreshes in:</span>
-                            <span className="font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded text-xs">
-                              {secondsRemaining}s
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-2 pt-1">
-                            <button
-                              onClick={handleCopyToken}
-                              className="text-[11px] text-slate-600 hover:text-slate-900 flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
-                            >
-                              {copiedToken ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedToken ? 'Copied QR Payload' : 'Copy Raw Token'}</span>
-                            </button>
-
-                            <button
-                              onClick={() => fetchToken(selectedPass.id)}
-                              disabled={refreshingToken}
-                              className="text-[11px] text-slate-600 hover:text-slate-900 flex items-center gap-1 px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
-                            >
-                              <RefreshCw className={`w-3 h-3 ${refreshingToken ? 'animate-spin' : ''}`} />
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="py-8 text-center space-y-2 bg-slate-50 rounded-xl p-4 border border-slate-200">
-                          <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto" />
-                          <h4 className="text-sm font-bold text-slate-800">
-                            {selectedPass.status?.toUpperCase() === 'EXPIRED' ? 'Pass Has Expired' : selectedPass.status?.toUpperCase() === 'REVOKED' ? 'Pass Has Been Revoked' : 'Pass Scheduled For Future'}
-                          </h4>
+                ) : activeTab === 'active' ? (
+                  /* ================= Active Passes Tab ================= */
+                  (() => {
+                    const activePasses = passes.filter((p) => isPassActive(p));
+                    if (activePasses.length === 0) {
+                      return (
+                        <div className="text-center py-10 px-4 space-y-2 bg-white rounded-2xl border border-slate-200 shadow-xs my-auto">
+                          <Ban className="w-10 h-10 text-slate-400 mx-auto" />
+                          <h3 className="text-sm font-bold text-slate-700">No Active Passes</h3>
                           <p className="text-xs text-slate-500">
-                            Turnstiles will deny entry presentation for this pass.
+                            There are currently no active access passes assigned to your phone number.
                           </p>
                         </div>
-                      )}
+                      );
+                    }
 
-                      {/* Metadata */}
-                      <div className="pt-2 border-t border-slate-100 text-xs space-y-1.5 text-slate-600">
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Authorized Zones:</span>
-                          <span className="font-semibold text-slate-900 text-right truncate max-w-[180px]">
-                            {selectedPass.allowedZones.join(', ')}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Valid Until:</span>
-                          <span className="font-mono font-medium text-slate-900">
-                            {new Date(selectedPass.validUntil).toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Purpose:</span>
-                          <span className="text-slate-800 truncate max-w-[180px]">
-                            {selectedPass.purpose}
-                          </span>
+                    const currentActivePass = selectedPass && isPassActive(selectedPass) ? selectedPass : activePasses[0];
+
+                    return (
+                      <div className="w-full space-y-3">
+                        {/* Multi Active Pass Selector */}
+                        {activePasses.length > 1 && (
+                          <div className="flex gap-1.5 overflow-x-auto pb-1">
+                            {activePasses.map((p) => (
+                              <button
+                                key={p.id}
+                                onClick={() => setSelectedPass(p)}
+                                className={`px-3 py-1 text-xs rounded-lg font-mono font-bold transition-colors cursor-pointer ${
+                                  currentActivePass.id === p.id
+                                    ? 'bg-slate-900 text-white'
+                                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                                }`}
+                              >
+                                {p.id}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Active Pass QR Card */}
+                        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                            <div>
+                              <span className="text-[10px] uppercase tracking-wider text-slate-500 block font-semibold">
+                                Active Digital Access Pass
+                              </span>
+                              <span className="font-mono text-base font-extrabold text-slate-900">
+                                {currentActivePass.id}
+                              </span>
+                            </div>
+                            <StatusBadge status={currentActivePass.status} />
+                          </div>
+
+                          {/* Dynamic QR Code */}
+                          <div className="flex flex-col items-center py-2 space-y-2">
+                            <div className="p-2.5 bg-white rounded-xl border border-slate-200 shadow-xs">
+                              <canvas ref={qrCanvasRef} className="rounded-lg" />
+                            </div>
+
+                            {/* Refresh Countdown */}
+                            <div className="flex items-center gap-2 text-xs text-slate-600">
+                              <Clock className="w-3.5 h-3.5 text-slate-500" />
+                              <span>Code refreshes in:</span>
+                              <span className="font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded text-xs">
+                                {secondsRemaining}s
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                onClick={handleCopyToken}
+                                className="text-[11px] text-slate-600 hover:text-slate-900 flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                              >
+                                {copiedToken ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                                <span>{copiedToken ? 'Copied QR Payload' : 'Copy Raw Token'}</span>
+                              </button>
+
+                              <button
+                                onClick={() => fetchToken(currentActivePass.id)}
+                                disabled={refreshingToken}
+                                className="text-[11px] text-slate-600 hover:text-slate-900 flex items-center gap-1 px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                              >
+                                <RefreshCw className={`w-3 h-3 ${refreshingToken ? 'animate-spin' : ''}`} />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Active Pass Metadata */}
+                          <div className="pt-2 border-t border-slate-100 text-xs space-y-1.5 text-slate-600">
+                            <div className="flex justify-between">
+                              <span className="text-slate-500">Authorized Zones:</span>
+                              <span className="font-semibold text-slate-900 text-right truncate max-w-[180px]">
+                                {currentActivePass.allowedZones.join(', ')}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-500">Valid Until:</span>
+                              <span className="font-mono font-medium text-slate-900">
+                                {new Date(currentActivePass.validUntil).toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-slate-500">Purpose:</span>
+                              <span className="text-slate-800 truncate max-w-[180px]">
+                                {currentActivePass.purpose}
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </div>
-                ) : null}
+                    );
+                  })()
+                ) : (
+                  /* ================= Past Passes Tab ================= */
+                  (() => {
+                    const pastPasses = passes.filter((p) => !isPassActive(p));
+                    if (pastPasses.length === 0) {
+                      return (
+                        <div className="text-center py-10 px-4 space-y-2 bg-white rounded-2xl border border-slate-200 shadow-xs my-auto">
+                          <CheckCircle2 className="w-10 h-10 text-slate-400 mx-auto" />
+                          <h3 className="text-sm font-bold text-slate-700">No Past Passes</h3>
+                          <p className="text-xs text-slate-500">
+                            You have no expired or revoked passes on record.
+                          </p>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="w-full space-y-2.5 overflow-y-auto max-h-[380px] pr-1">
+                        {pastPasses.map((p) => (
+                          <div
+                            key={p.id}
+                            className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs space-y-2"
+                          >
+                            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                              <div>
+                                <span className="font-mono text-sm font-bold text-slate-900 block">
+                                  {p.id}
+                                </span>
+                                <span className="text-[10px] text-slate-500 font-medium block">
+                                  {p.visitorName}
+                                </span>
+                              </div>
+                              <StatusBadge status={p.status} />
+                            </div>
+
+                            <div className="text-xs space-y-1 text-slate-600">
+                              <div className="flex justify-between">
+                                <span className="text-slate-500">Purpose:</span>
+                                <span className="font-medium text-slate-900 truncate max-w-[160px]">
+                                  {p.purpose}
+                                </span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-slate-500">Zones:</span>
+                                <span className="text-slate-800 truncate max-w-[160px]">
+                                  {p.allowedZones.join(', ')}
+                                </span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-slate-500">Expired / Revoked At:</span>
+                                <span className="font-mono text-[11px] text-slate-700">
+                                  {new Date(p.validUntil).toLocaleDateString()}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()
+                )}
               </div>
 
               {/* Footer */}

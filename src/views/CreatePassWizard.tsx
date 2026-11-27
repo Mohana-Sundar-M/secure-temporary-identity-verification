@@ -36,7 +36,7 @@ export const CreatePassWizard: React.FC<CreatePassWizardProps> = ({
 }) => {
   // Form fields
   const [visitorName, setVisitorName] = useState('');
-  const [phoneDigits, setPhoneDigits] = useState('9876543210');
+  const [phoneDigits, setPhoneDigits] = useState('');
   const [company, setCompany] = useState('');
   const [purpose, setPurpose] = useState('');
   const [allowedZones, setAllowedZones] = useState<string[]>(['Main Reception', 'Office Floor']);

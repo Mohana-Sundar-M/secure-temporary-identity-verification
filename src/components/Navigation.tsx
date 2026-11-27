@@ -30,6 +30,8 @@ export const Navigation: React.FC<NavigationProps> = ({
   adminUser,
   onAdminLogout,
 }) => {
+  if (!adminUser) return null;
+
   const navItems = [
     { label: 'Dashboard', path: '/dashboard', icon: Building2 },
     { label: 'Passes', path: '/passes', icon: Users },

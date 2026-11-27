@@ -39,8 +39,18 @@ test('Password and PIN hashing produces salted timing-safe verification', () => 
 test('Real ECDSA P-256 digital signature creates and verifies valid cryptographic proof', () => {
   db.reset();
   const pubKey = db.getAuthorityPublicKey();
-  const testData = 'PK-TEST:vis-1:Aarav Sharma:Main Reception';
-  const token = db.generateQrToken('PK-8041');
+  const { visitor } = db.createVisitor({ name: 'Aarav Sharma', phone: '9876543210' });
+  const pass = db.createPass({
+    visitorId: visitor.id,
+    visitorName: visitor.name,
+    visitorPhone: visitor.phone,
+    purpose: 'Test Purpose',
+    allowedZones: ['Main Reception'],
+    validFrom: new Date(Date.now() - 3600000).toISOString(),
+    validUntil: new Date(Date.now() + 3600000).toISOString(),
+  });
+
+  const token = db.generateQrToken(pass.id);
 
   assert.ok(token.tokenString.length > 50);
   assert.ok(token.tokenObj.signature.length > 40);
@@ -100,7 +110,18 @@ test('Pass status computation derives strictly from time and revocation flag', (
 
 test('Gate scan challenge creates pending mobile authorization and completes on visitor biometric/PIN confirmation', () => {
   db.reset();
-  const token = db.generateQrToken('PK-8041');
+  const { visitor } = db.createVisitor({ name: 'Aarav Sharma', phone: '9876543210' });
+  const pass = db.createPass({
+    visitorId: visitor.id,
+    visitorName: visitor.name,
+    visitorPhone: visitor.phone,
+    purpose: 'Test Purpose',
+    allowedZones: ['Main Reception'],
+    validFrom: new Date(Date.now() - 3600000).toISOString(),
+    validUntil: new Date(Date.now() + 3600000).toISOString(),
+  });
+
+  const token = db.generateQrToken(pass.id);
 
   // Gate scans QR code
   const scanResult = db.initiateGateScanChallenge({
@@ -133,7 +154,19 @@ test('Gate scan challenge creates pending mobile authorization and completes on 
 });
 
 test('Gate verification rejects token replay of previously consumed token', () => {
-  const token = db.generateQrToken('PK-8041');
+  db.reset();
+  const { visitor } = db.createVisitor({ name: 'Aarav Sharma', phone: '9876543210' });
+  const pass = db.createPass({
+    visitorId: visitor.id,
+    visitorName: visitor.name,
+    visitorPhone: visitor.phone,
+    purpose: 'Test Purpose',
+    allowedZones: ['Main Reception'],
+    validFrom: new Date(Date.now() - 3600000).toISOString(),
+    validUntil: new Date(Date.now() + 3600000).toISOString(),
+  });
+
+  const token = db.generateQrToken(pass.id);
   // First scan
   const res1 = db.initiateGateScanChallenge({
     tokenString: token.tokenString,
@@ -151,7 +184,19 @@ test('Gate verification rejects token replay of previously consumed token', () =
 });
 
 test('Gate verification rejects zone mismatch', () => {
-  const token = db.generateQrToken('PK-8041'); // allowed: Main Reception, Engineering Laboratory, Office Floor
+  db.reset();
+  const { visitor } = db.createVisitor({ name: 'Aarav Sharma', phone: '9876543210' });
+  const pass = db.createPass({
+    visitorId: visitor.id,
+    visitorName: visitor.name,
+    visitorPhone: visitor.phone,
+    purpose: 'Test Purpose',
+    allowedZones: ['Main Reception'],
+    validFrom: new Date(Date.now() - 3600000).toISOString(),
+    validUntil: new Date(Date.now() + 3600000).toISOString(),
+  });
+
+  const token = db.generateQrToken(pass.id);
   const res = db.initiateGateScanChallenge({
     tokenString: token.tokenString,
     zone: 'Restricted Area', // not in allowedZones
@@ -161,8 +206,22 @@ test('Gate verification rejects zone mismatch', () => {
 });
 
 test('Gate verification rejects revoked pass', () => {
+  db.reset();
+  const { visitor } = db.createVisitor({ name: 'Vikram Malhotra', phone: '9876543211' });
+  const pass = db.createPass({
+    visitorId: visitor.id,
+    visitorName: visitor.name,
+    visitorPhone: visitor.phone,
+    purpose: 'Test Purpose',
+    allowedZones: ['Main Reception'],
+    validFrom: new Date(Date.now() - 3600000).toISOString(),
+    validUntil: new Date(Date.now() + 3600000).toISOString(),
+  });
+
+  db.revokePass(pass.id, 'Pass revoked manually');
+
   const res = db.initiateGateScanChallenge({
-    passReference: 'PK-8043', // revoked pass (Vikram Malhotra)
+    passReference: pass.id,
     zone: 'Main Reception',
   });
   assert.equal(res.status, 'DENIED');
@@ -176,7 +235,7 @@ test('Issuing additional pass for existing phone number preserves password and r
     phone: '+91 98765 43210',
     password: 'InitialPassword123',
   });
-  assert.equal(res1.isExisting, true);
+  assert.equal(res1.isExisting, false);
 
   // Update password for Aarav
   db.updateVisitorPassword(res1.visitor.id, 'MyNewCreatedPassword123');

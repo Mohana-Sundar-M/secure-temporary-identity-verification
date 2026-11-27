@@ -127,18 +127,6 @@ export function getInitialDatabase(): DatabaseSchema {
   const authorityKeyPair = generateAuthorityKeyPair();
 
   const adminCred = hashPassword('admin123', 'fixed-admin-salt-2026');
-  const vis1Cred = hashPassword('visitor123', 'fixed-vis1-salt-2026');
-  const vis2Cred = hashPassword('visitor123', 'fixed-vis2-salt-2026');
-  const vis3Cred = hashPassword('visitor123', 'fixed-vis3-salt-2026');
-  const vis4Cred = hashPassword('Passkey-9821', 'fixed-vis4-salt-2026');
-
-  // Default PIN for pre-seeded registered visitors: 1234
-  const defaultPin1 = hashPin('1234', 'fixed-pin-vis1-salt');
-  const defaultPin2 = hashPin('2468', 'fixed-pin-vis2-salt');
-  const defaultPin3 = hashPin('1357', 'fixed-pin-vis3-salt');
-
-  const now = Date.now();
-  const oneHour = 3600 * 1000;
 
   const admins: DatabaseSchema['admins'] = [
     {
@@ -148,220 +136,6 @@ export function getInitialDatabase(): DatabaseSchema {
       email: 'admin@passkey.gov.in',
       passwordHash: adminCred.hash,
       salt: adminCred.salt,
-    },
-  ];
-
-  // Indian demo data
-  const visitors: DatabaseSchema['visitors'] = [
-    {
-      id: 'vis-1',
-      name: 'Aarav Sharma',
-      visitorName: 'Aarav Sharma',
-      phone: '+91 98765 43210',
-      phoneNumber: '+91 98765 43210',
-      phoneNormalized: '+919876543210',
-      email: 'aarav.sharma@tcs-consulting.in',
-      requiresPasswordChange: false,
-      hasRegisteredBiometric: true,
-      hasRegisteredPin: true,
-      pinHash: defaultPin1.hash,
-      pinSalt: defaultPin1.salt,
-      passwordHash: vis1Cred.hash,
-      salt: vis1Cred.salt,
-      createdAt: new Date(now - 48 * oneHour).toISOString(),
-    },
-    {
-      id: 'vis-2',
-      name: 'Priya Patel',
-      visitorName: 'Priya Patel',
-      phone: '+91 98201 23456',
-      phoneNumber: '+91 98201 23456',
-      phoneNormalized: '+919820123456',
-      email: 'priya.patel@biotech-innovations.in',
-      requiresPasswordChange: false,
-      hasRegisteredBiometric: true,
-      hasRegisteredPin: true,
-      pinHash: defaultPin2.hash,
-      pinSalt: defaultPin2.salt,
-      passwordHash: vis2Cred.hash,
-      salt: vis2Cred.salt,
-      createdAt: new Date(now - 24 * oneHour).toISOString(),
-    },
-    {
-      id: 'vis-3',
-      name: 'Vikram Malhotra',
-      visitorName: 'Vikram Malhotra',
-      phone: '+91 98450 67890',
-      phoneNumber: '+91 98450 67890',
-      phoneNormalized: '+919845067890',
-      email: 'vikram.malhotra@deloitte-security.in',
-      requiresPasswordChange: false,
-      hasRegisteredBiometric: true,
-      hasRegisteredPin: true,
-      pinHash: defaultPin3.hash,
-      pinSalt: defaultPin3.salt,
-      passwordHash: vis3Cred.hash,
-      salt: vis3Cred.salt,
-      createdAt: new Date(now - 12 * oneHour).toISOString(),
-    },
-    {
-      id: 'vis-4',
-      name: 'Ananya Iyer',
-      visitorName: 'Ananya Iyer',
-      phone: '+91 97123 45678',
-      phoneNumber: '+91 97123 45678',
-      phoneNormalized: '+919712345678',
-      email: 'ananya.iyer@iitb-guest.ac.in',
-      requiresPasswordChange: true, // Needs initial password change
-      hasRegisteredBiometric: false, // Needs biometric & PIN registration
-      hasRegisteredPin: false,
-      passwordHash: vis4Cred.hash,
-      salt: vis4Cred.salt,
-      createdAt: new Date(now - 2 * oneHour).toISOString(),
-    },
-  ];
-
-  const pass1Data = 'PK-8041:vis-1:Aarav Sharma:Main Reception,Engineering Laboratory,Office Floor';
-  const pass1Sig = signWithAuthorityKey(pass1Data, authorityKeyPair.privateKeyPem);
-
-  const passes: Pass[] = [
-    {
-      id: 'PK-8041',
-      passNumber: 'PK-8041',
-      visitorId: 'vis-1',
-      visitorName: 'Aarav Sharma',
-      visitorPhone: '+91 98765 43210',
-      phoneNumber: '+91 98765 43210',
-      visitorEmail: 'aarav.sharma@tcs-consulting.in',
-      company: 'Tata Consultancy Services',
-      purpose: 'Datacenter Architecture & Quantum Computing Review',
-      allowedZones: ['Main Reception', 'Engineering Laboratory', 'Office Floor'],
-      validFrom: new Date(now - 1 * oneHour).toISOString(),
-      expiresAt: new Date(now + 6 * oneHour).toISOString(),
-      validUntil: new Date(now + 6 * oneHour).toISOString(),
-      status: 'ACTIVE',
-      isRevoked: false,
-      digitalSignature: pass1Sig,
-      notes: 'Visitor cleared for engineering wing',
-      createdAt: new Date(now - 1 * oneHour).toISOString(),
-    },
-    {
-      id: 'PK-8042',
-      passNumber: 'PK-8042',
-      visitorId: 'vis-2',
-      visitorName: 'Priya Patel',
-      visitorPhone: '+91 98201 23456',
-      phoneNumber: '+91 98201 23456',
-      visitorEmail: 'priya.patel@biotech-innovations.in',
-      company: 'Biotech Innovations India',
-      purpose: 'HVAC Air Handling Unit Inspection & Lab Certification',
-      allowedZones: ['Main Reception', 'Restricted Area'],
-      validFrom: new Date(now - 8 * oneHour).toISOString(),
-      expiresAt: new Date(now - 2 * oneHour).toISOString(), // Expired
-      validUntil: new Date(now - 2 * oneHour).toISOString(),
-      status: 'EXPIRED',
-      isRevoked: false,
-      notes: 'Contractor service pass - expired',
-      createdAt: new Date(now - 8 * oneHour).toISOString(),
-    },
-    {
-      id: 'PK-8043',
-      passNumber: 'PK-8043',
-      visitorId: 'vis-3',
-      visitorName: 'Vikram Malhotra',
-      visitorPhone: '+91 98450 67890',
-      phoneNumber: '+91 98450 67890',
-      visitorEmail: 'vikram.malhotra@deloitte-security.in',
-      company: 'Deloitte Security Advisory',
-      purpose: 'Physical Datacenter Compliance & Security Audit',
-      allowedZones: ['Main Reception', 'Restricted Area'],
-      validFrom: new Date(now - 4 * oneHour).toISOString(),
-      expiresAt: new Date(now + 4 * oneHour).toISOString(),
-      validUntil: new Date(now + 4 * oneHour).toISOString(),
-      status: 'REVOKED',
-      isRevoked: true,
-      revokedAt: new Date(now - 1 * oneHour).toISOString(),
-      revokedReason: 'Security alert: Pass revoked by Security Operations Desk',
-      notes: 'Administrative revocation enforced',
-      createdAt: new Date(now - 4 * oneHour).toISOString(),
-    },
-    {
-      id: 'PK-8044',
-      passNumber: 'PK-8044',
-      visitorId: 'vis-4',
-      visitorName: 'Ananya Iyer',
-      visitorPhone: '+91 97123 45678',
-      phoneNumber: '+91 97123 45678',
-      visitorEmail: 'ananya.iyer@iitb-guest.ac.in',
-      company: 'IIT Bombay Computer Science',
-      purpose: 'Faculty Guest Seminar: Cryptographic Zero-Knowledge Protocols',
-      allowedZones: ['Main Reception', 'Meeting Room', 'Office Floor'],
-      validFrom: new Date(now + 2 * oneHour).toISOString(), // Upcoming scheduled pass
-      expiresAt: new Date(now + 10 * oneHour).toISOString(),
-      validUntil: new Date(now + 10 * oneHour).toISOString(),
-      status: 'UPCOMING',
-      isRevoked: false,
-      notes: 'Keynote guest speaker - scheduled future visit',
-      createdAt: new Date(now - 2 * oneHour).toISOString(),
-    },
-  ];
-
-  const audit: AuditEntry[] = [
-    {
-      id: 'evt-101',
-      timestamp: new Date(now - 1 * oneHour).toISOString(),
-      eventType: 'PASS_ISSUED',
-      visitorName: 'Aarav Sharma',
-      passId: 'PK-8041',
-      zone: 'Main Reception',
-      result: 'INFO',
-      outcome: 'INFO',
-      reason: 'Pass issued with ECDSA P-256 digital signature for zones: Main Reception, Engineering Laboratory, Office Floor',
-    },
-    {
-      id: 'evt-102',
-      timestamp: new Date(now - 45 * 60 * 1000).toISOString(),
-      eventType: 'ACCESS_GRANTED',
-      visitorName: 'Aarav Sharma',
-      passId: 'PK-8041',
-      zone: 'Main Reception',
-      result: 'GRANTED',
-      outcome: 'GRANTED',
-      verificationMethod: 'biometric',
-      reason: 'Turnstile access approved via visitor mobile biometric confirmation',
-    },
-    {
-      id: 'evt-103',
-      timestamp: new Date(now - 1 * oneHour).toISOString(),
-      eventType: 'PASS_REVOKED',
-      visitorName: 'Vikram Malhotra',
-      passId: 'PK-8043',
-      zone: 'Security Console',
-      result: 'INFO',
-      outcome: 'INFO',
-      reason: 'Pass revoked: Pass revoked by Security Operations Desk',
-    },
-    {
-      id: 'evt-104',
-      timestamp: new Date(now - 30 * 60 * 1000).toISOString(),
-      eventType: 'ACCESS_DENIED',
-      visitorName: 'Vikram Malhotra',
-      passId: 'PK-8043',
-      zone: 'Restricted Area',
-      result: 'DENIED',
-      outcome: 'DENIED',
-      reason: 'Access rejected: Pass revoked by Security Operations Desk',
-    },
-    {
-      id: 'evt-105',
-      timestamp: new Date(now - 15 * 60 * 1000).toISOString(),
-      eventType: 'ACCESS_DENIED',
-      visitorName: 'Priya Patel',
-      passId: 'PK-8042',
-      zone: 'Restricted Area',
-      result: 'DENIED',
-      outcome: 'DENIED',
-      reason: 'Access rejected: Pass expired (validity window ended)',
     },
   ];
 
@@ -387,10 +161,10 @@ export function getInitialDatabase(): DatabaseSchema {
 
   return {
     admins,
-    visitors,
-    passes,
+    visitors: [],
+    passes: [],
     consumedTokenIds: [],
-    audit,
+    audit: [],
     settings,
     authorityKeyPair,
   };
@@ -481,7 +255,7 @@ class Database {
     name: string;
     phone: string;
     email?: string;
-    password: string;
+    password?: string;
   }): { visitor: DatabaseSchema['visitors'][0]; isExisting: boolean } {
     const norm = normalizePhone(params.phone);
     const existing = this.getVisitorByPhone(norm);
@@ -493,7 +267,8 @@ class Database {
       return { visitor: existing, isExisting: true };
     }
 
-    const { hash, salt } = hashPassword(params.password);
+    const initialPassword = params.password || Math.floor(100000 + Math.random() * 900000).toString();
+    const { hash, salt } = hashPassword(initialPassword);
     const visitor: DatabaseSchema['visitors'][0] = {
       id: `vis-${Date.now().toString(36)}`,
       name: params.name,

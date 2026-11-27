@@ -124,15 +124,6 @@ export const PassDetailView: React.FC<PassDetailViewProps> = ({ passId, onNaviga
         </button>
 
         <div className="flex items-center gap-2">
-          {isRevocable && (
-            <button
-              onClick={() => setShowRevokeModal(true)}
-              className="px-3.5 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg flex items-center gap-1.5 transition-colors"
-            >
-              <Ban className="w-3.5 h-3.5" />
-              <span>Revoke Pass</span>
-            </button>
-          )}
           <button
             onClick={() => onNavigate('/gate')}
             className="px-3.5 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg flex items-center gap-1.5 transition-colors shadow-xs"

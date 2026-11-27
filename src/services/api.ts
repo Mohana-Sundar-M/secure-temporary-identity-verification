@@ -40,7 +40,8 @@ interface StoredSession<T> {
 
 function normalizePass(p: any): Pass {
   const validUntil = p.expiresAt || p.validUntil || '';
-  const statusNorm = (p.status || (p.isRevoked ? 'REVOKED' : 'ACTIVE')).toUpperCase();
+  const isRevoked = !!p.isRevoked || String(p.status || '').toUpperCase() === 'REVOKED';
+  const statusNorm = isRevoked ? 'REVOKED' : (p.status || 'ACTIVE').toUpperCase();
 
   return {
     ...p,
@@ -60,7 +61,7 @@ function normalizePass(p: any): Pass {
     expiresAt: validUntil,
     validUntil,
     status: statusNorm as any,
-    isRevoked: !!p.isRevoked || statusNorm === 'REVOKED',
+    isRevoked,
     revokedAt: p.revokedAt,
     revokedReason: p.revokedReason,
     notes: p.notes,

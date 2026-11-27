@@ -138,8 +138,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col font-sans selection:bg-slate-200 selection:text-slate-900">
-      {/* Top Bar Navigation: Rendered ONLY on Admin & Gate views, NEVER on Visitor Mobile View */}
-      {!isVisitorScreen && (
+      {/* Top Bar Navigation: Rendered ONLY on Admin & Gate views when logged in, NEVER on Visitor View or Login Screen */}
+      {!isVisitorScreen && adminUser && (
         <Navigation
           currentPath={currentPath}
           onNavigate={navigateTo}
